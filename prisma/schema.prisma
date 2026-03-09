@@ -1,0 +1,127 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  userId            Int       @id @default(autoincrement())
+  cmuAccount        String    @unique
+  firstName         String
+  lastName          String
+  phoneNum          String?
+  roleName          String
+  gender            String?
+  createdAt         DateTime  @default(now())
+  isConsentAccepted Boolean   @default(false)
+  consentAcceptedAt DateTime?
+
+  clientProfile    Client?
+  counselorProfile Counselor?
+
+  editedHistories SessionHistory[] @relation("UserEditHistory")
+}
+
+model RegistrationCode {
+  id        Int       @id @default(autoincrement())
+  code      String    @unique
+  isUsed    Boolean   @default(false)
+  createdBy String?
+  usedAt    DateTime?
+}
+
+model Client {
+  userId     Int     @id
+  user       User    @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  clientId   String  @unique
+  major      String?
+  department String?
+  cases      Case[]
+}
+
+model Counselor {
+  userId          Int       @id
+  user            User      @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  counselorNumber String?
+  cases           Case[]
+  sessions        Session[]
+  rooms           Room[]
+}
+
+model Room {
+  roomId      Int     @id @default(autoincrement())
+  roomName    String  @unique
+  counselorId Int?
+  isActive    Boolean @default(true)
+
+  counselor Counselor? @relation(fields: [counselorId], references: [userId])
+  sessions  Session[]
+}
+
+model ProblemTag {
+  id       Int       @id @default(autoincrement())
+  label    String    @unique
+  isActive Boolean   @default(true)
+  sessions Session[]
+}
+
+model Case {
+  caseId     Int     @id @default(autoincrement())
+  status     String  @default("waiting_confirmation")
+  queueToken String? @unique
+  priority   String  @default("medium")
+
+  waitingEnteredAt DateTime?
+  homeEnteredAt    DateTime?
+
+  createdAt   DateTime  @default(now())
+  confirmedAt DateTime?
+
+  clientId    String
+  client      Client     @relation(fields: [clientId], references: [clientId])
+  counselorId Int?
+  counselor   Counselor? @relation(fields: [counselorId], references: [userId])
+
+  sessions Session[]
+}
+
+model Session {
+  sessionId    Int       @id @default(autoincrement())
+  sessionToken String?   @unique
+  sessionName  String?
+  timeStart    DateTime?
+  timeEnd      DateTime?
+
+  roomId Int?
+  room   Room? @relation(fields: [roomId], references: [roomId])
+
+  status    String   @default("available")
+  createdAt DateTime @default(now())
+
+  caseId      Int?
+  case        Case?      @relation(fields: [caseId], references: [caseId])
+  counselorId Int?
+  counselor   Counselor? @relation(fields: [counselorId], references: [userId])
+
+  counselorKeyword  String? @db.Text
+  counselorNote     String? @db.Text
+  counselorFollowup String? @db.Text
+  moodScale         Int?
+
+  problemTags ProblemTag[]
+  histories   SessionHistory[]
+}
+
+model SessionHistory {
+  id        Int      @id @default(autoincrement())
+  sessionId Int
+  session   Session  @relation(fields: [sessionId], references: [sessionId])
+  action    String
+  details   String?  @db.Text
+  editedBy  Int
+  editor    User     @relation("UserEditHistory", fields: [editedBy], references: [userId])
+  timestamp DateTime @default(now())
+}
